@@ -1,0 +1,62 @@
+Hearthlink for OBS Studio 33.0.3+ (Windows x64)
+================================================
+
+Requirements
+------------
+- OBS Studio 33.0.3 or newer (Windows x64)
+- Android SDK Platform-Tools (adb) installed separately:
+  https://developer.android.com/tools/releases/platform-tools
+  (or run: winget install Google.PlatformTools)
+
+Unsigned download notice
+------------------------
+Hearthlink is not code-signed. Your browser or Windows may show a warning when
+you download or unpack it, and Windows 11 Smart App Control (if enabled on your
+PC) may block unsigned plugins from loading. Do not turn off Windows security
+features to bypass a block.
+
+How to install
+--------------
+1. Close OBS Studio completely (check the system tray as well).
+2. Open File Explorer, click the address bar at the top, paste this path, and
+   press Enter (C:\ProgramData is hidden by default):
+
+       C:\ProgramData\obs-studio\plugins\
+
+   If the "plugins" folder does not exist yet, open C:\ProgramData\obs-studio\
+   and create a folder named "plugins".
+   (For portable OBS, use <your-obs-portable-folder>\plugins\ instead.)
+3. Unzip this archive into that plugins\ folder so the "hearthlink" folder sits
+   directly inside it:
+
+       ...\plugins\hearthlink\hearthlink.dll
+       ...\plugins\hearthlink\INSTALL.txt
+       ...\plugins\hearthlink\data\manifest.json
+       ...\plugins\hearthlink\data\scrcpy-server
+       ...\plugins\hearthlink\data\locale\en-US.ini
+
+4. Start OBS Studio:
+   - Add the source: Sources -> + -> "TV screen (Hearthlink)"
+   - Open the dock:  Docks -> "Hearthlink — Android TV"
+   - Click "How to connect your TV" in the dock or source settings for TV setup
+     and safety instructions.
+
+How to update
+-------------
+1. Close OBS Studio.
+2. Delete the existing ...\plugins\hearthlink\ folder.
+3. Unzip the new release into ...\plugins\.
+4. Start OBS Studio.
+
+How to remove
+-------------
+1. Close OBS Studio.
+2. Delete the ...\plugins\hearthlink\ folder.
+3. Start OBS Studio.
+
+Licences
+--------
+Source code: MIT (data\LICENSE).
+Built plugin binary: GPL-3.0-or-later (data\LICENSE-GPL-3.0.txt).
+Bundled scrcpy-server: Apache-2.0 (data\LICENSE-APACHE-2.0.txt).
+Third-party notices and pinned SHA-256: data\THIRD-PARTY.md.

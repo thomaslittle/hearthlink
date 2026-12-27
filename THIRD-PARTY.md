@@ -8,7 +8,7 @@ Compiled binaries of the Hearthlink OBS plugin link dynamically against OBS Stud
 ## 1. scrcpy-server (Genymobile/scrcpy)
 
 - **Upstream:** https://github.com/Genymobile/scrcpy
-- **Licence:** Apache License 2.0
+- **Licence:** Apache License 2.0 (full text in [`LICENSE-APACHE-2.0.txt`](LICENSE-APACHE-2.0.txt); `v5.2` has no separate `NOTICE` file)
 - **Pinned version:** `v5.2` (released 2026-12-22)
 - **Download asset:** `https://github.com/Genymobile/scrcpy/releases/download/v5.2/scrcpy-server-v5.2`
 - **Pinned SHA-256:** `24c077cb675b72adfa759e9d46a561585201a999fba172e196de85c71aae7e56`

@@ -17,8 +17,15 @@ option(HEARTHLINK_BUILD_PLUGIN "Build the OBS Studio 33+ plugin module" ON)
 option(HEARTHLINK_BUILD_TESTS "Build standalone unit tests (requires no OBS)" ON)
 option(HEARTHLINK_ENABLE_QT "Build the Qt6 Android TV remote/apps/files dock" ON)
 option(HEARTHLINK_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+option(HEARTHLINK_INSTALL_PDB "Install MSVC .pdb debug symbols alongside hearthlink.dll" ON)
 
 set(HEARTHLINK_SCRCPY_SERVER_PATH "" CACHE FILEPATH "Optional path to pinned scrcpy-server binary to install in plugin data/")
+
+configure_file(
+  "${CMAKE_CURRENT_SOURCE_DIR}/manifest.json.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/manifest.json"
+  @ONLY
+)
 
 # ---------------------------------------------------------------------------
 # Pure C++ core library (no OBS or Qt dependency; always unit-testable)
@@ -144,6 +151,8 @@ if(HEARTHLINK_BUILD_PLUGIN)
 
   if(MSVC)
     target_compile_options(hearthlink PRIVATE /W4 /utf-8 /EHsc /permissive-)
+    # Avoid embedding the build machine's absolute path to the PDB inside hearthlink.dll.
+    target_link_options(hearthlink PRIVATE /PDBALTPATH:%_PDB%)
     if(HEARTHLINK_WARNINGS_AS_ERRORS)
       target_compile_options(hearthlink PRIVATE /WX)
     endif()
@@ -174,25 +183,34 @@ if(HEARTHLINK_BUILD_PLUGIN)
     )
     install(TARGETS hearthlink LIBRARY DESTINATION ".")
     install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/data/" DESTINATION "hearthlink.plugin/Contents/Resources")
-    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/manifest.json" DESTINATION "hearthlink.plugin/Contents/Resources")
-    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" "${CMAKE_CURRENT_SOURCE_DIR}/THIRD-PARTY.md" DESTINATION "hearthlink.plugin/Contents/Resources")
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE-GPL-3.0.txt")
-      install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE-GPL-3.0.txt" DESTINATION "hearthlink.plugin/Contents/Resources")
-    endif()
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/manifest.json" DESTINATION "hearthlink.plugin/Contents/Resources")
+    install(
+      FILES
+        "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE"
+        "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE-GPL-3.0.txt"
+        "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE-APACHE-2.0.txt"
+        "${CMAKE_CURRENT_SOURCE_DIR}/THIRD-PARTY.md"
+      DESTINATION "hearthlink.plugin/Contents/Resources"
+    )
     if(HEARTHLINK_SCRCPY_SERVER_PATH AND EXISTS "${HEARTHLINK_SCRCPY_SERVER_PATH}")
       install(FILES "${HEARTHLINK_SCRCPY_SERVER_PATH}" DESTINATION "hearthlink.plugin/Contents/Resources" RENAME "scrcpy-server")
     endif()
   else()
     install(TARGETS hearthlink RUNTIME DESTINATION "hearthlink" LIBRARY DESTINATION "hearthlink")
-    if(MSVC)
+    if(MSVC AND HEARTHLINK_INSTALL_PDB)
       install(FILES "$<TARGET_PDB_FILE:hearthlink>" DESTINATION "hearthlink" OPTIONAL)
     endif()
+    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/INSTALL.txt" DESTINATION "hearthlink")
     install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/data/" DESTINATION "hearthlink/data")
-    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/manifest.json" DESTINATION "hearthlink/data")
-    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" "${CMAKE_CURRENT_SOURCE_DIR}/THIRD-PARTY.md" DESTINATION "hearthlink/data")
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE-GPL-3.0.txt")
-      install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE-GPL-3.0.txt" DESTINATION "hearthlink/data")
-    endif()
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/manifest.json" DESTINATION "hearthlink/data")
+    install(
+      FILES
+        "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE"
+        "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE-GPL-3.0.txt"
+        "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE-APACHE-2.0.txt"
+        "${CMAKE_CURRENT_SOURCE_DIR}/THIRD-PARTY.md"
+      DESTINATION "hearthlink/data"
+    )
     if(HEARTHLINK_SCRCPY_SERVER_PATH AND EXISTS "${HEARTHLINK_SCRCPY_SERVER_PATH}")
       install(FILES "${HEARTHLINK_SCRCPY_SERVER_PATH}" DESTINATION "hearthlink/data" RENAME "scrcpy-server")
     endif()
