@@ -2,14 +2,118 @@
 
 An open-source OBS Studio plugin that brings Android TV and Google TV into OBS over ADB: screen capture, remote control, app launching, and file transfer.
 
-> **Status:** Early version. Tested on one real TV so far (Android 12) with OBS Studio 33.0.3 on Windows: 1080p picture with hardware decoding, two sources on one connection, a remote key, listing and opening apps, 60 seconds on a still screen, and reconnecting by itself. Not yet checked: how TV sound plays and stays in sync, 60 fps, protected video, text entry, file push, and other TV models.
+![OBS Studio 33.0.3 capturing a live Android TV screen with the Hearthlink control dock open beside it](docs/images/obs-hero.png)
+
+> **Status:** Early version (`0.1.0`). Tested by us on one real TV so far (Android 12) with OBS Studio 33.0.3 on Windows: 1080p picture with hardware decoding, two sources on one connection, remote keys, listing and opening apps, pushing and removing files in `/sdcard/Download/`, 60 seconds on a still screen, 32 seconds of `output` TV audio capture on menu navigation clicks, and reconnecting by itself. Not yet checked: 60 fps continuous moving video, TV sound quality and picture/sound sync offset, protected video (protected apps show a status card, not a picture), text entry, and other TV models.
 >
-> **Licence:** Source: MIT. A built plugin links to OBS (GPL) and is shared under GPL-3.0-or-later terms. See [`LICENSE`](LICENSE), [`LICENSE-GPL-3.0.txt`](LICENSE-GPL-3.0.txt), and [`THIRD-PARTY.md`](THIRD-PARTY.md).
+> **How this was made:** Most of Hearthlink's code and documentation was written by AI coding tools, directed by `thomaslittle`. It has automated tests and has been run against one real TV, but no one has reviewed every line by hand. Read the code before you rely on it.
+>
+> **Licence:** Source: MIT. A built plugin links to OBS (GPL) and is shared under GPL-3.0-or-later terms. See [`LICENSE`](LICENSE), [`LICENSE-GPL-3.0.txt`](LICENSE-GPL-3.0.txt), [`LICENSE-APACHE-2.0.txt`](LICENSE-APACHE-2.0.txt), and [`THIRD-PARTY.md`](THIRD-PARTY.md).
+
+![Live Android TV source framed inside an OBS scene with a border and title](docs/images/obs-scene.png)
 
 ## Supported OBS Studio Versions
 
 - **OBS Studio `33.0.3` and newer** (Windows x64 built and load-tested in portable OBS 33.0.3; core library and unit tests compile on Windows, Linux, and macOS).
 - Uses the OBS 33+ plugin layout (`<plugins>/hearthlink/hearthlink.dll` and `<plugins>/hearthlink/data/manifest.json`).
+
+## Installation (Windows x64)
+
+Hearthlink does not have an installer yet; you unpack one folder into OBS Studio's plugins directory.
+
+1. **Download the release zip** from [GitHub Releases](https://github.com/thomaslittle/hearthlink/releases): `hearthlink-0.1.0-windows-x64.zip` (you can also download `hearthlink-0.1.0-windows-x64.zip.sha256` to verify the download).
+   - **Unsigned download notice:** The plugin binary is **not code-signed**. Your browser or Windows may warn about an unrecognized download, and on Windows 11 PCs with **Smart App Control** enabled, Windows may block an unsigned DLL from loading. Do not disable Windows security features to work around a block; if Smart App Control blocks it, wait for a signed build or build from source yourself.
+2. **Close OBS Studio** completely (make sure it is not still running in the system tray).
+3. **Open OBS's plugins folder in File Explorer:**
+   - `C:\ProgramData` is a hidden folder by default. Open File Explorer, click the **address bar** at the top, paste the path below, and press **Enter**:
+     ```text
+     C:\ProgramData\obs-studio\plugins\
+     ```
+   - If Windows says the `plugins` folder does not exist yet, open `C:\ProgramData\obs-studio\` and create a new folder named `plugins`.
+   - *(Portable OBS users: use `<your-obs-portable-folder>\plugins\` instead.)*
+4. **Unzip the release** into that `plugins\` folder so you have a single `hearthlink` folder directly inside it:
+   ```text
+   C:\ProgramData\obs-studio\plugins\hearthlink\hearthlink.dll
+   C:\ProgramData\obs-studio\plugins\hearthlink\INSTALL.txt
+   C:\ProgramData\obs-studio\plugins\hearthlink\data\manifest.json
+   C:\ProgramData\obs-studio\plugins\hearthlink\data\scrcpy-server
+   C:\ProgramData\obs-studio\plugins\hearthlink\data\locale\en-US.ini
+   ```
+5. **Install `adb` separately** (Hearthlink does not bundle Google's `adb`): download [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) (or run `winget install Google.PlatformTools`).
+6. **Start OBS Studio:**
+   - **Add the TV screen source:** In the **Sources** panel, click **+** and choose **TV screen (Hearthlink)**.
+   - **Open the remote control dock:** In the top menu bar, click **Docks → Hearthlink — Android TV**.
+
+### Updating Hearthlink
+
+1. Close OBS Studio.
+2. Delete the existing `C:\ProgramData\obs-studio\plugins\hearthlink\` folder.
+3. Unzip the new release zip into `C:\ProgramData\obs-studio\plugins\`.
+4. Start OBS Studio.
+
+### Removing Hearthlink
+
+1. Close OBS Studio.
+2. Delete the `C:\ProgramData\obs-studio\plugins\hearthlink\` folder.
+3. Start OBS Studio (your scenes remain intact; remove any leftover **TV screen (Hearthlink)** source entries if desired).
+
+---
+
+## Connect Your TV
+
+You can open these same steps inside OBS at any time from the **How to connect your TV** button in the Hearthlink dock or in the source settings.
+
+![Hearthlink in-app setup guide dialog showing safety warning, TV menu switcher, step-by-step instructions, and turn-off steps](docs/images/setup-dialog.png)
+
+### Safety
+
+Anyone on your network whose PC you allow can control the TV, install apps, and read files.
+
+- Use ADB debugging **only on a trusted home network**.
+- **Never** forward the ADB port on your router.
+- **Never** allow an unknown PC when the TV asks.
+- **Turn debugging off** when you are not using it.
+
+### Step-by-Step Setup
+
+1. **Turn on Developer options on your TV:**
+   - **Google TV / Sony:** Open **Settings → System → About → Android TV OS build** (or **Build**) and press **OK / Select** seven times until *"You are now a developer!"* appears.
+   - **Other Android TV:** Open **Settings → Device Preferences → About → Build** (or **Android TV OS build**) and press **OK / Select** seven times until *"You are now a developer!"* appears.
+2. **Turn on debugging and connect with `adb`:**
+   - Go back one screen and open **Developer options**.
+   - Turn on **USB debugging**, **Network/ADB debugging**, or **Wireless debugging** — depending on the TV and Android version, some sets offer only one of these.
+   - **Android 11+ with Wireless debugging:** Open **Pair device with pairing code**, run `adb pair <tv-ip>:<pair-port>` and enter the code, then run `adb connect <tv-ip>:<port>`.
+   - **Older Android TV or port 5555 network debugging:** Run `adb connect <tv-ip>:5555`.
+3. **Put TV and PC on the same home network:**
+   - Connect both your TV and PC to the same home network (guest Wi-Fi and VPNs block `adb`).
+   - Find the TV's IP address under **Settings → Network & Internet → (your network)** (or **Settings → System / Device Preferences → About → Status → IP address**).
+4. **Allow the prompt on the TV:**
+   - Watch the TV for **"Allow USB debugging?"** (or **"Allow debugging?"**) showing your PC's RSA key fingerprint.
+   - Confirm it is your own PC, and tick **Always allow from this computer** only on your own PC.
+   - If the prompt does not appear, turn debugging off and back on (or choose **Revoke USB/adb debugging authorizations**), then run `adb connect` again.
+5. **Add the TV in OBS:**
+   - Click **Refresh** in the **Hearthlink — Android TV** dock or source settings, pick your TV, and add a **TV screen (Hearthlink)** source.
+
+### Turning Off Debugging
+
+1. On the TV, open **Developer options**.
+2. Choose **Revoke USB debugging authorizations** (or **Revoke adb debugging authorizations**).
+3. Turn **USB / Network / Wireless debugging** off.
+4. Turn **Developer options** off.
+5. On your PC, run `adb disconnect <tv-ip>`.
+
+*Tested by us: `adb connect <tv-ip>:5555` on one Android 12 TV. Android 11+ Wireless debugging (`adb pair`), other menu names, and turn-off paths follow the official Android, Google TV, and Sony guides below.*
+
+### Official Guides
+
+- [Android SDK Platform-Tools (`adb`)](https://developer.android.com/tools/releases/platform-tools)
+- [Android Developers — Configure on-device developer options](https://developer.android.com/studio/debug/dev-options)
+- [Android Developers — Android Debug Bridge (`adb`) & Wireless debugging](https://developer.android.com/tools/adb)
+- [Android Developers — Create and run a TV app](https://developer.android.com/training/tv/get-started/create)
+- [Sony Help Guide — System settings](https://helpguide.sony.net/tv/naep3/v1/en/contents/TP1002274403.html)
+- [Google TV Help — Settings & troubleshooting](https://support.google.com/googletv/answer/10070482?hl=en)
+
+---
 
 ## What Is Built
 
@@ -23,23 +127,22 @@ An open-source OBS Studio plugin that brings Android TV and Google TV into OBS o
     - *Capture all TV output (`audio_source=output`)* — captures system audio and **mutes the TV's own speakers while capturing**.
   - **TV state is preserved on stop:** `scrcpy-server` is started with `cleanup=true`, `stay_awake=false`, `show_touches=false`, `power_off_on_close=false`, `power_on=false`, and `clipboard_autosync=false`. On Windows, the server process runs inside a Job Object (`KILL_ON_JOB_CLOSE`) so it exits cleanly if OBS closes or crashes.
 - **Shared TV connection:** Multiple `"TV screen"` sources and the dock targeting the same TV serial share one `scrcpy-server` session.
-- **Idle-safe stream & plain status reporting:** Stays connected on still TV screens (no artificial read timeout after handshake), auto-reconnects if the server exits, and states plainly when the TV is **disconnected**, **not allowed yet (accept ADB prompt on the TV)**, **asleep**, or showing **protected video (`FLAG_SECURE` / DRM)**.
+- **Idle-safe stream & plain status reporting:** Stays connected on still TV screens (no artificial read timeout after handshake), auto-reconnects if the server exits, and states plainly when the TV is **disconnected**, **not allowed yet (accept ADB prompt on the TV)**, **asleep**, or showing **protected video (`FLAG_SECURE` / DRM — protected apps show a status card, not a picture)**.
 
 ### 2. `"Hearthlink — Android TV"` Control Dock
+
+![Hearthlink Android TV control dock with remote buttons, app launcher, file push, and setup guide button](docs/images/dock-remote.png)
+
+- **Connection hints & in-app guide:** Shows the next step when no TV is found, not allowed yet, or asleep, with a **How to connect your TV** button (never pops up automatically).
 - **Remote keys:** D-pad (Up, Down, Left, Right, OK), Back, Home, Menu, Settings, Volume Up/Down/Mute, Media Prev/Play-Pause/Next, Power, and text entry.
 - **App launcher:** Queries `LEANBACK_LAUNCHER` and `LAUNCHER` activities (including preinstalled TV apps) and launches via `am start`.
-- **File push:** Pushes a local file to `/sdcard/Download/` over ADB.
+- **File push:** Pushes a local file to `/sdcard/Download/` over ADB on a dedicated transfer worker so remote keys stay responsive.
 
 ## Requirements
 
-- **OBS Studio 33.0.3 or newer**
-- **Android SDK Platform-Tools (`adb`)** — Hearthlink does not redistribute Google's `adb`. Install Platform-Tools from [Google's official Android SDK Platform-Tools page](https://developer.android.com/tools/releases/platform-tools) (or `winget install Google.PlatformTools`) and connect your TV (`adb connect <tv-ip>:5555`). Hearthlink auto-detects `adb` from `PATH`, standard Android SDK locations, WinGet, or a custom path in source properties.
-- **`scrcpy-server` (`v5.2`, Apache-2.0)** — Separate program executed on the TV over ADB. Auto-discovered binaries must match the pinned SHA-256 in [`THIRD-PARTY.md`](THIRD-PARTY.md); only a manually selected custom path may bypass the pin (and is marked as unverified in the UI/log).
-
-## Installation (OBS Studio 33.0.3+)
-
-- **Windows (installed OBS):** Copy `hearthlink/` into `C:\ProgramData\obs-studio\plugins\hearthlink\` so `hearthlink.dll` sits directly in `hearthlink\` and `manifest.json` / `locale/` / `scrcpy-server` sit in `hearthlink\data\`.
-- **Windows (portable OBS):** Copy `hearthlink/` into `<obs-portable>\plugins\hearthlink\`.
+- **OBS Studio 33.0.3 or newer** (Windows x64)
+- **Android SDK Platform-Tools (`adb`)** — Hearthlink does not redistribute Google's `adb`. Install Platform-Tools from [Google's official Android SDK Platform-Tools page](https://developer.android.com/tools/releases/platform-tools) (or `winget install Google.PlatformTools`). Hearthlink auto-detects `adb` from `PATH`, standard Android SDK locations, WinGet, or a custom path in source properties.
+- **`scrcpy-server` (`v5.2`, Apache-2.0)** — Bundled inside the release zip as a separate program executed on the TV over ADB. Auto-discovered binaries must match the pinned SHA-256 in [`THIRD-PARTY.md`](THIRD-PARTY.md); only a manually selected custom path may bypass the pin (and is marked as unverified in the UI/log).
 
 ## Building from Source
 
