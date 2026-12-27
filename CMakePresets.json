@@ -11,7 +11,6 @@
       "displayName": "Windows x64 (Core + Unit Tests only)",
       "description": "Builds hearthlink_core and unit tests without requiring OBS SDK",
       "binaryDir": "${sourceDir}/build_tests",
-      "generator": "Visual Studio 17 2022",
       "architecture": "x64",
       "condition": {
         "type": "equals",
@@ -28,7 +27,6 @@
       "displayName": "Windows x64 (OBS 33.0.3+ Plugin + Tests)",
       "description": "Builds the Hearthlink OBS 33.0.3+ plugin and unit tests on Windows x64",
       "binaryDir": "${sourceDir}/build_x64",
-      "generator": "Visual Studio 17 2022",
       "architecture": "x64",
       "condition": {
         "type": "equals",

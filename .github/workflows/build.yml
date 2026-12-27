@@ -72,7 +72,7 @@ jobs:
           $deps = (Resolve-Path .deps/obs-deps).Path
           $qt6 = (Resolve-Path .deps/qt6).Path
           $obsSrc = (Resolve-Path ".deps/obs-src/obs-studio-$env:OBS_VERSION").Path
-          cmake -S $obsSrc -B .deps/obs-build -G "Visual Studio 17 2022" -A x64 `
+          cmake -S $obsSrc -B .deps/obs-build -A x64 `
             "-DENABLE_PLUGINS=OFF" "-DENABLE_FRONTEND=OFF" "-DENABLE_SCRIPTING=OFF" `
             "-DOBS_VERSION_OVERRIDE=$env:OBS_VERSION" `
             "-DCMAKE_PREFIX_PATH=$deps;$qt6"
