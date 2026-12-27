@@ -1,0 +1,166 @@
+#include "core/status_slate.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <cstring>
+
+namespace hearthlink {
+
+namespace {
+
+// Minimal 5x7 uppercase + digit + punctuation bitmap glyphs (5 bits per row, 7 rows).
+struct Glyph {
+    char ch;
+    uint8_t rows[7];
+};
+
+constexpr Glyph kGlyphs[] = {
+    {' ', {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
+    {'A', {0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11}},
+    {'B', {0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E}},
+    {'C', {0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E}},
+    {'D', {0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C}},
+    {'E', {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F}},
+    {'F', {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10}},
+    {'G', {0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F}},
+    {'H', {0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11}},
+    {'I', {0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E}},
+    {'J', {0x07, 0x02, 0x02, 0x02, 0x12, 0x12, 0x0C}},
+    {'K', {0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11}},
+    {'L', {0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F}},
+    {'M', {0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11}},
+    {'N', {0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11}},
+    {'O', {0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}},
+    {'P', {0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10}},
+    {'Q', {0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D}},
+    {'R', {0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11}},
+    {'S', {0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E}},
+    {'T', {0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04}},
+    {'U', {0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}},
+    {'V', {0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04}},
+    {'W', {0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x11}},
+    {'X', {0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11}},
+    {'Y', {0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04}},
+    {'Z', {0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F}},
+    {'0', {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}},
+    {'1', {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}},
+    {'2', {0x0E, 0x11, 0x01, 0x06, 0x08, 0x10, 0x1F}},
+    {'3', {0x1E, 0x01, 0x01, 0x0E, 0x01, 0x01, 0x1E}},
+    {'4', {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}},
+    {'5', {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E}},
+    {'6', {0x0E, 0x10, 0x1E, 0x11, 0x11, 0x11, 0x0E}},
+    {'7', {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08}},
+    {'8', {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E}},
+    {'9', {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x01, 0x0E}},
+    {'.', {0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C}},
+    {',', {0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x08}},
+    {':', {0x00, 0x0C, 0x0C, 0x00, 0x0C, 0x0C, 0x00}},
+    {'-', {0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00}},
+    {'_', {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1F}},
+    {'/', {0x01, 0x01, 0x02, 0x04, 0x08, 0x10, 0x10}},
+    {'(', {0x02, 0x04, 0x08, 0x08, 0x08, 0x04, 0x02}},
+    {')', {0x08, 0x04, 0x02, 0x02, 0x02, 0x04, 0x08}},
+    {'\'', {0x04, 0x04, 0x08, 0x00, 0x00, 0x00, 0x00}},
+    {'!', {0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04}},
+};
+
+const uint8_t *find_glyph(char ch) {
+    const char up = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+    for (const auto &g : kGlyphs) {
+        if (g.ch == up) {
+            return g.rows;
+        }
+    }
+    return kGlyphs[0].rows;
+}
+
+void fill_rect(BgraFrame &f, uint32_t x0, uint32_t y0, uint32_t w, uint32_t h,
+               uint8_t b, uint8_t g, uint8_t r, uint8_t a) {
+    const uint32_t x1 = std::min(f.width, x0 + w);
+    const uint32_t y1 = std::min(f.height, y0 + h);
+    for (uint32_t y = y0; y < y1; ++y) {
+        uint8_t *row = f.pixels.data() + static_cast<size_t>(y) * f.width * 4u;
+        for (uint32_t x = x0; x < x1; ++x) {
+            uint8_t *px = row + static_cast<size_t>(x) * 4u;
+            px[0] = b;
+            px[1] = g;
+            px[2] = r;
+            px[3] = a;
+        }
+    }
+}
+
+void draw_text_centered(BgraFrame &f, std::string_view text, uint32_t y, uint32_t scale,
+                        uint8_t b, uint8_t g, uint8_t r) {
+    // Strip UTF-8 multi-byte punctuation (like em-dash/middle dot) down to ASCII '-' for bitmap display
+    std::string ascii;
+    ascii.reserve(text.size());
+    for (size_t i = 0; i < text.size(); ++i) {
+        const unsigned char c = static_cast<unsigned char>(text[i]);
+        if (c < 128) {
+            ascii.push_back(static_cast<char>(c));
+        } else {
+            // Replace UTF-8 sequence with '-'
+            ascii.push_back('-');
+            while (i + 1 < text.size() && (static_cast<unsigned char>(text[i + 1]) & 0xC0u) == 0x80u) {
+                ++i;
+            }
+        }
+    }
+
+    const uint32_t char_w = 6u * scale;
+    const uint32_t total_w = static_cast<uint32_t>(ascii.size()) * char_w;
+    const uint32_t start_x = (total_w < f.width) ? (f.width - total_w) / 2u : 0u;
+
+    for (size_t i = 0; i < ascii.size(); ++i) {
+        const uint8_t *rows = find_glyph(ascii[i]);
+        const uint32_t gx = start_x + static_cast<uint32_t>(i) * char_w;
+        if (gx + 5u * scale > f.width) {
+            break;
+        }
+        for (uint32_t ry = 0; ry < 7; ++ry) {
+            for (uint32_t rx = 0; rx < 5; ++rx) {
+                if ((rows[ry] & (1u << (4u - rx))) != 0) {
+                    fill_rect(f, gx + rx * scale, y + ry * scale, scale, scale, b, g, r, 255);
+                }
+            }
+        }
+    }
+}
+
+} // namespace
+
+BgraFrame render_status_slate(const TvStatusSnapshot &snapshot, uint32_t width, uint32_t height) {
+    BgraFrame frame;
+    frame.width = std::max<uint32_t>(width, 320);
+    frame.height = std::max<uint32_t>(height, 180);
+    frame.pixels.resize(static_cast<size_t>(frame.width) * frame.height * 4u, 0);
+
+    // Dark slate background (#151922)
+    fill_rect(frame, 0, 0, frame.width, frame.height, 0x22, 0x19, 0x15, 255);
+
+    // Accent bar color based on status
+    uint8_t ab = 0xD8, ag = 0x90, ar = 0x4A; // calm blue default
+    if (snapshot.status == TvStatus::ProtectedVideo || snapshot.status == TvStatus::Unauthorized) {
+        ab = 0x3A; ag = 0xA8; ar = 0xE8; // amber warning
+    } else if (snapshot.status == TvStatus::Disconnected || snapshot.status == TvStatus::Error ||
+               snapshot.status == TvStatus::AdbMissing || snapshot.status == TvStatus::ServerMissing) {
+        ab = 0x5A; ag = 0x5A; ar = 0xE0; // coral red
+    }
+
+    const uint32_t card_w = std::min(frame.width - 80u, 960u);
+    const uint32_t card_h = std::min(frame.height - 60u, 280u);
+    const uint32_t card_x = (frame.width - card_w) / 2u;
+    const uint32_t card_y = (frame.height - card_h) / 2u;
+
+    fill_rect(frame, card_x, card_y, card_w, card_h, 0x2E, 0x24, 0x1E, 255);
+    fill_rect(frame, card_x, card_y, card_w, 6u, ab, ag, ar, 255);
+
+    draw_text_centered(frame, "HEARTHLINK", card_y + 42u, 3u, ab, ag, ar);
+    draw_text_centered(frame, snapshot.headline(), card_y + 112u, 4u, 0xF5, 0xF2, 0xF0);
+    draw_text_centered(frame, snapshot.subline(), card_y + 184u, 2u, 0xC8, 0xBE, 0xB6);
+
+    return frame;
+}
+
+} // namespace hearthlink

@@ -1,0 +1,105 @@
+name: Build and Test Hearthlink
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  OBS_VERSION: "33.0.3"
+  OBS_SRC_SHA256: "85a9d6d3dcdb6c972a445e8f0b3c03e1db9d914e9666c3a94bf0a15df4cadce7"
+  OBS_DEPS_TAG: "2026-10-23"
+  OBS_DEPS_WIN_X64_SHA256: "7508972a867a0ef68c26cd8bdba61fd999edd0a92fa9eb9585774de9bf51bfbe"
+  OBS_QT6_WIN_X64_SHA256: "78cd7a138464bb6edcdd3b85fcd63a5a7c69e369629963f3bc395bab74fb3f47"
+  SCRCPY_VERSION: "5.2"
+  SCRCPY_SERVER_SHA256: "24c077cb675b72adfa759e9d46a561585201a999fba172e196de85c71aae7e56"
+
+jobs:
+  core-tests:
+    name: Core unit tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure core & tests
+        run: cmake -S . -B build_tests -DHEARTHLINK_BUILD_PLUGIN=OFF -DHEARTHLINK_BUILD_TESTS=ON -DHEARTHLINK_WARNINGS_AS_ERRORS=ON
+      - name: Build core & tests
+        run: cmake --build build_tests --config RelWithDebInfo --parallel 4
+      - name: Run unit tests
+        run: ctest --test-dir build_tests -C RelWithDebInfo --output-on-failure
+
+  windows-x64-plugin:
+    name: OBS 33.0.3 Plugin (Windows x64)
+    runs-on: windows-latest
+    needs: core-tests
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and verify OBS 33.0.3 SDK deps and scrcpy-server v5.2
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ProgressPreference = "SilentlyContinue"
+          function Get-VerifiedFile([string]$Url, [string]$OutFile, [string]$ExpectedSha256) {
+            curl.exe -fSL $Url -o $OutFile
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $actual = (Get-FileHash -Path $OutFile -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $ExpectedSha256.ToLowerInvariant()) {
+              throw "SHA-256 mismatch for $OutFile : expected $ExpectedSha256, got $actual"
+            }
+          }
+          New-Item -ItemType Directory -Force -Path .deps, .deps/obs-deps, .deps/qt6, .deps/obs-src | Out-Null
+          Get-VerifiedFile "https://github.com/obsproject/obs-deps/releases/download/$env:OBS_DEPS_TAG/windows-deps-$env:OBS_DEPS_TAG-x64.zip" ".deps/obs-deps.zip" $env:OBS_DEPS_WIN_X64_SHA256
+          Get-VerifiedFile "https://github.com/obsproject/obs-deps/releases/download/$env:OBS_DEPS_TAG/windows-deps-qt6-$env:OBS_DEPS_TAG-x64.zip" ".deps/qt6.zip" $env:OBS_QT6_WIN_X64_SHA256
+          Get-VerifiedFile "https://github.com/obsproject/obs-studio/archive/refs/tags/$env:OBS_VERSION.zip" ".deps/obs-src.zip" $env:OBS_SRC_SHA256
+          Get-VerifiedFile "https://github.com/Genymobile/scrcpy/releases/download/v$env:SCRCPY_VERSION/scrcpy-server-v$env:SCRCPY_VERSION" ".deps/scrcpy-server-v$env:SCRCPY_VERSION" $env:SCRCPY_SERVER_SHA256
+          tar.exe -xf .deps/obs-deps.zip -C .deps/obs-deps
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          tar.exe -xf .deps/qt6.zip -C .deps/qt6
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          tar.exe -xf .deps/obs-src.zip -C .deps/obs-src
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item .deps/obs-deps.zip, .deps/qt6.zip, .deps/obs-src.zip
+      - name: Build libobs & obs-frontend-api SDK targets
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $deps = (Resolve-Path .deps/obs-deps).Path
+          $qt6 = (Resolve-Path .deps/qt6).Path
+          $obsSrc = (Resolve-Path ".deps/obs-src/obs-studio-$env:OBS_VERSION").Path
+          cmake -S $obsSrc -B .deps/obs-build -G "Visual Studio 17 2022" -A x64 `
+            "-DENABLE_PLUGINS=OFF" "-DENABLE_FRONTEND=OFF" "-DENABLE_SCRIPTING=OFF" `
+            "-DOBS_VERSION_OVERRIDE=$env:OBS_VERSION" `
+            "-DCMAKE_PREFIX_PATH=$deps;$qt6"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build .deps/obs-build --config RelWithDebInfo --target libobs obs-frontend-api --parallel 4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --install .deps/obs-build --config RelWithDebInfo --component Development --prefix .deps/obs-sdk
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build, test, and install Hearthlink plugin
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $deps = (Resolve-Path .deps/obs-deps).Path
+          $qt6 = (Resolve-Path .deps/qt6).Path
+          $sdk = (Resolve-Path .deps/obs-sdk).Path
+          $srv = (Resolve-Path ".deps/scrcpy-server-v$env:SCRCPY_VERSION").Path
+          cmake --preset windows-x64 `
+            "-DOBS_SDK_DIR=$sdk" "-DOBS_DEPS_DIR=$deps" "-DQT6_DIR=$qt6" `
+            "-DHEARTHLINK_SCRCPY_SERVER_PATH=$srv" "-DHEARTHLINK_WARNINGS_AS_ERRORS=ON"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build --preset windows-x64 --config RelWithDebInfo --parallel 4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --preset windows-x64 --output-on-failure
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --install build_x64 --config RelWithDebInfo --prefix dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hearthlink-windows-x64
+          path: dist/hearthlink

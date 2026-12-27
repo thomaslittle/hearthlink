@@ -1,0 +1,41 @@
+# Build directories
+build/
+build_*/
+out/
+dist/
+install/
+
+# Local downloaded dependencies and portable test OBS
+.deps/
+.cache/
+portable-obs/
+third_party_downloads/
+
+# IDE and OS artifacts
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+.DS_Store
+Thumbs.db
+
+# Compiled binaries and debug symbols
+*.dll
+*.pdb
+*.exe
+*.so
+*.dylib
+*.obj
+*.o
+*.lib
+*.a
+*.exp
+*.ilk
+
+# Local proof artifacts and temporary logs
+*.log
+*.png
+*.mp4
+*.mkv

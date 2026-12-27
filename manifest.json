@@ -1,0 +1,16 @@
+{
+  "display_name": "Hearthlink",
+  "id": "7d4c8e21-3b9a-4f16-a25e-8c6d1b0f9e42",
+  "version": "0.1.0",
+  "authors": ["tomlit"],
+  "name": "hearthlink",
+  "description": "Capture and control Android TV / Google TV in OBS Studio over ADB.",
+  "long_description": "Hearthlink brings Android TV and Google TV into OBS Studio with a native TV screen source powered by scrcpy-server (with hardware decoding, shared device sessions, auto-reconnect, and protected-video detection) plus a dock for remote keys, app launching, and file push.",
+  "urls": {
+    "repository": "https://github.com/thomaslittle/hearthlink",
+    "website": "https://github.com/thomaslittle/hearthlink",
+    "support": "https://github.com/thomaslittle/hearthlink"
+  },
+  "has_banner": false,
+  "has_icon": false
+}
