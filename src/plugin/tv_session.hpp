@@ -72,7 +72,7 @@ private:
     void worker_loop();
     void run_one_connection(const TvSessionConfig &cfg, uint64_t config_gen);
     void audio_reader_loop(uint32_t audio_codec_id);
-    void cleanup_active_transport();
+    void cleanup_active_transport(bool remove_remote_jar = false);
 
     // Owned joinable FLAG_SECURE probe worker (zero detached threads)
     void request_flag_secure_probe(const std::string &adb_path,
@@ -108,6 +108,7 @@ private:
     ChildProcess server_proc_;
     std::string active_adb_path_;
     uint16_t active_forward_port_ = 0;
+    RemoteTempFileTracker remote_server_jar_;
 };
 
 class TvSessionManager {

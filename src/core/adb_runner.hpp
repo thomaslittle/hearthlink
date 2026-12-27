@@ -4,6 +4,8 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -76,5 +78,26 @@ bool add_adb_forward(const std::string &adb_path, const std::string &serial,
                      uint16_t local_port, const std::string &remote_abstract_name,
                      const std::atomic<bool> *cancel_flag = nullptr);
 void remove_adb_forward(const std::string &adb_path, const std::string &serial, uint16_t local_port);
+bool remove_remote_file_on_tv(const std::string &adb_path, const std::string &serial,
+                              const std::string &remote_path, int timeout_ms = 3000);
+
+// Tracks a temporary file pushed to the TV (such as /data/local/tmp/hearthlink-scrcpy-server.jar)
+// so that interrupting a push, reconnect, or OBS shutdown still removes it once the worker stops.
+class RemoteTempFileTracker {
+public:
+    using CleanupFn = std::function<bool(const std::string &adb_path, const std::string &serial,
+                                         const std::string &remote_path)>;
+
+    void mark_pushed(std::string adb_path, std::string serial, std::string remote_path);
+    bool has_pending() const;
+    bool cleanup(const CleanupFn &fn = {});
+
+private:
+    mutable std::mutex mutex_;
+    bool pending_ = false;
+    std::string adb_path_;
+    std::string serial_;
+    std::string remote_path_;
+};
 
 } // namespace hearthlink

@@ -28,7 +28,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Configure core & tests
-        run: cmake -S . -B build_tests -DHEARTHLINK_BUILD_PLUGIN=OFF -DHEARTHLINK_BUILD_TESTS=ON -DHEARTHLINK_WARNINGS_AS_ERRORS=ON
+        shell: bash
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cmake -S . -B build_tests -T v143 -DHEARTHLINK_BUILD_PLUGIN=OFF -DHEARTHLINK_BUILD_TESTS=ON -DHEARTHLINK_WARNINGS_AS_ERRORS=ON
+          else
+            cmake -S . -B build_tests -DHEARTHLINK_BUILD_PLUGIN=OFF -DHEARTHLINK_BUILD_TESTS=ON -DHEARTHLINK_WARNINGS_AS_ERRORS=ON
+          fi
       - name: Build core & tests
         run: cmake --build build_tests --config RelWithDebInfo --parallel 4
       - name: Run unit tests
@@ -72,7 +78,7 @@ jobs:
           $deps = (Resolve-Path .deps/obs-deps).Path
           $qt6 = (Resolve-Path .deps/qt6).Path
           $obsSrc = (Resolve-Path ".deps/obs-src/obs-studio-$env:OBS_VERSION").Path
-          cmake -S $obsSrc -B .deps/obs-build -A x64 `
+          cmake -S $obsSrc -B .deps/obs-build -A x64 -T v143 `
             "-DENABLE_PLUGINS=OFF" "-DENABLE_FRONTEND=OFF" "-DENABLE_SCRIPTING=OFF" `
             "-DOBS_VERSION_OVERRIDE=$env:OBS_VERSION" `
             "-DCMAKE_PREFIX_PATH=$deps;$qt6"
@@ -89,12 +95,19 @@ jobs:
           $qt6 = (Resolve-Path .deps/qt6).Path
           $sdk = (Resolve-Path .deps/obs-sdk).Path
           $srv = (Resolve-Path ".deps/scrcpy-server-v$env:SCRCPY_VERSION").Path
-          cmake --preset windows-x64 `
+          cmake --preset windows-x64 -T v143 `
             "-DOBS_SDK_DIR=$sdk" "-DOBS_DEPS_DIR=$deps" "-DQT6_DIR=$qt6" `
             "-DHEARTHLINK_SCRCPY_SERVER_PATH=$srv" `
             "-DHEARTHLINK_WARNINGS_AS_ERRORS=ON" `
             "-DHEARTHLINK_INSTALL_PDB=OFF"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $cache = Get-Content -Raw build_x64/CMakeCache.txt
+          if ($cache -notmatch 'CMAKE_CXX_COMPILER_VERSION:INTERNAL=19\.44\.') {
+            Write-Warning "Expected MSVC 19.44 (v143) matching OBS 33.0.3"
+          }
+          if ($cache -match 'CMAKE_CXX_COMPILER_VERSION:INTERNAL=19\.5[0-9]\.') {
+            throw "Refusing to ship VS 2026 (v145 / 19.5x) runtime requirement; expected v143 toolset"
+          }
           cmake --build --preset windows-x64 --config RelWithDebInfo --parallel 4
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ctest --preset windows-x64 --output-on-failure

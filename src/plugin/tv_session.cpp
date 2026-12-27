@@ -161,12 +161,14 @@ void TvSession::ensure_started_locked() {
 void TvSession::stop() {
     stop_requested_.store(true);
     probe_cancel_.store(true);
-    cleanup_active_transport();
+    cleanup_active_transport(false);
     cv_.notify_all();
     if (worker_thread_.joinable()) {
         worker_thread_.join();
     }
     join_probe_thread();
+    // Final guarantee after worker_thread_ has exited so no in-flight push can recreate the jar.
+    cleanup_active_transport(true);
     std::lock_guard<std::mutex> lock(mutex_);
     running_ = false;
 }
@@ -222,7 +224,7 @@ void TvSession::set_status(TvStatusSnapshot snap) {
     });
 }
 
-void TvSession::cleanup_active_transport() {
+void TvSession::cleanup_active_transport(bool remove_remote_jar) {
     std::string adb_to_clean;
     uint16_t port_to_clean = 0;
     {
@@ -238,6 +240,9 @@ void TvSession::cleanup_active_transport() {
     }
     if (port_to_clean != 0 && !adb_to_clean.empty()) {
         remove_adb_forward(adb_to_clean, serial_, port_to_clean);
+    }
+    if (remove_remote_jar) {
+        remote_server_jar_.cleanup();
     }
 }
 
@@ -347,7 +352,7 @@ void TvSession::worker_loop() {
         }
 
         join_probe_thread();
-        cleanup_active_transport();
+        cleanup_active_transport(true);
 
         if (stop_requested_.load()) {
             break;
@@ -475,6 +480,8 @@ void TvSession::run_one_connection(const TvSessionConfig &cfg, uint64_t config_g
     set_status({TvStatus::Connecting, server_note, {}, 0, 0, false});
 
     // 3. Push scrcpy-server JAR to /data/local/tmp/
+    // Mark pending before starting push so an interrupted push, reconnect, or OBS shutdown always removes it.
+    remote_server_jar_.mark_pushed(adb_path, serial_, kRemoteServerPath);
     std::string push_err;
     if (!push_file_to_tv(adb_path, serial_, server_info.path, kRemoteServerPath, &push_err,
                          &stop_requested_)) {

@@ -39,6 +39,7 @@
 namespace {
 
 int g_failures = 0;
+std::string g_self_exe;
 
 #define CHECK(cond)                                                                                \
     do {                                                                                           \
@@ -677,9 +678,94 @@ void test_setup_guide_state_hints() {
           "Hearthlink.Setup.Step3.OtherAndroidTv");
 }
 
+void test_remote_server_jar_cleanup_on_cancel_and_reconnect() {
+    using namespace hearthlink;
+    namespace fs = std::filesystem;
+
+    // 1. No cleanup runs if no push occurred.
+    RemoteTempFileTracker tracker;
+    int calls = 0;
+    CHECK(!tracker.has_pending());
+    CHECK(!tracker.cleanup([&](const std::string &, const std::string &, const std::string &) {
+        ++calls;
+        return true;
+    }));
+    CHECK(calls == 0);
+
+    // 2. When a push started and reconnect/shutdown interrupts before handshake, cleanup runs once with exact path.
+    std::string got_adb, got_serial, got_path;
+    tracker.mark_pushed("adb", "10.0.0.10:5555", "/data/local/tmp/hearthlink-scrcpy-server.jar");
+    CHECK(tracker.has_pending());
+    CHECK(tracker.cleanup([&](const std::string &adb, const std::string &serial, const std::string &path) {
+        ++calls;
+        got_adb = adb;
+        got_serial = serial;
+        got_path = path;
+        return true;
+    }));
+    CHECK(calls == 1);
+    CHECK(!tracker.has_pending());
+    CHECK(got_adb == "adb");
+    CHECK(got_serial == "10.0.0.10:5555");
+    CHECK(got_path == "/data/local/tmp/hearthlink-scrcpy-server.jar");
+
+    // 3. Idempotent: repeated cleanup calls do not invoke adb again.
+    CHECK(!tracker.cleanup([&](const std::string &, const std::string &, const std::string &) {
+        ++calls;
+        return true;
+    }));
+    CHECK(calls == 1);
+
+    // 4. End-to-end process test of remove_remote_file_on_tv() verifying exact adb arguments.
+    const fs::path tmp_dir = fs::temp_directory_path() / "hearthlink_rm_test";
+    std::error_code ec;
+    fs::remove_all(tmp_dir, ec);
+    CHECK(fs::create_directories(tmp_dir, ec));
+    const fs::path log_file = tmp_dir / "args.txt";
+    const std::string log_path_utf8 = path_to_utf8(log_file);
+#ifdef _WIN32
+    _putenv_s("HEARTHLINK_FAKE_ADB_LOG", log_path_utf8.c_str());
+#else
+    setenv("HEARTHLINK_FAKE_ADB_LOG", log_path_utf8.c_str(), 1);
+#endif
+    tracker.mark_pushed(g_self_exe, "10.0.0.10:5555", "/data/local/tmp/hearthlink-scrcpy-server.jar");
+    CHECK(tracker.cleanup());
+    CHECK(!tracker.has_pending());
+#ifdef _WIN32
+    _putenv_s("HEARTHLINK_FAKE_ADB_LOG", "");
+#else
+    unsetenv("HEARTHLINK_FAKE_ADB_LOG");
+#endif
+
+    std::ifstream in(log_file);
+    std::string recorded;
+    std::getline(in, recorded);
+    CHECK(recorded == "-s 10.0.0.10:5555 shell rm -f /data/local/tmp/hearthlink-scrcpy-server.jar");
+
+    fs::remove_all(tmp_dir, ec);
+}
+
 } // namespace
 
-int main() {
+int main(int argc, char **argv) {
+    if (auto fake_log = hearthlink::get_env_utf8("HEARTHLINK_FAKE_ADB_LOG");
+        fake_log && !fake_log->empty()) {
+        std::ofstream out(hearthlink::path_from_utf8(*fake_log), std::ios::binary);
+        for (int i = 1; i < argc; ++i) {
+            if (i > 1) {
+                out << ' ';
+            }
+            out << argv[i];
+        }
+        out << '\n';
+        return 0;
+    }
+    if (argc > 0 && argv[0]) {
+        std::error_code ec;
+        const auto abs_exe = std::filesystem::absolute(hearthlink::path_from_utf8(argv[0]), ec);
+        g_self_exe = ec ? std::string(argv[0]) : hearthlink::path_to_utf8(abs_exe);
+    }
+
     test_sha256_vectors();
     test_adb_devices_parser();
     test_dumpsys_power_and_window();
@@ -692,12 +778,13 @@ int main() {
     test_subscriber_hub_no_uaf_stress();
     test_dock_scheduler();
     test_setup_guide_state_hints();
+    test_remote_server_jar_cleanup_on_cancel_and_reconnect();
     test_loopback_scrcpy_v5_silence_15s_and_close();
 
     if (g_failures > 0) {
         std::fprintf(stderr, "hearthlink_tests: %d failure(s)\n", g_failures);
         return 1;
     }
-    std::printf("hearthlink_tests: all 13 test suites passed.\n");
+    std::printf("hearthlink_tests: all 14 test suites passed.\n");
     return 0;
 }

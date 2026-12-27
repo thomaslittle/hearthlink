@@ -2,15 +2,19 @@
 
 An open-source OBS Studio plugin that brings Android TV and Google TV into OBS over ADB: screen capture, remote control, app launching, and file transfer.
 
-![OBS Studio 33.0.3 capturing a live Android TV screen with the Hearthlink control dock open beside it](docs/images/obs-hero.png)
+![OBS Studio 33.0.3 capturing live Big Buck Bunny video from an Android TV with the Hearthlink control dock open beside it](docs/images/obs-hero.png)
 
-> **Status:** Early version (`0.1.0`). Tested by us on one real TV so far (Android 12) with OBS Studio 33.0.3 on Windows: 1080p picture with hardware decoding, two sources on one connection, remote keys, listing and opening apps, pushing and removing files in `/sdcard/Download/`, 60 seconds on a still screen, 32 seconds of `output` TV audio capture on menu navigation clicks, and reconnecting by itself. Not yet checked: 60 fps continuous moving video, TV sound quality and picture/sound sync offset, protected video (protected apps show a status card, not a picture), text entry, and other TV models.
+*Live TV playback shown above and below: [Big Buck Bunny](https://studio.blender.org/films/big-buck-bunny/) © 2008 Blender Foundation ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), captured live in OBS from an Android 12 TV.*
+
+> **Video capture caveat:** Video in some apps comes through black, including the built-in media player on the one TV we tested (which draws video on a hardware layer outside Android screen capture) and DRM/protected streaming apps (`FLAG_SECURE`, where Hearthlink shows a status card instead of a picture). Ordinary video apps that draw through Android's normal display layer — tested with YouTube playback in a streaming app on the TV — come through live. `scrcpy-server` v5.2 has no supported option that can capture hardware-plane or DRM video.
+>
+> **Status:** Early version (`0.1.0`). Tested by us on one real TV so far (Android 12) with OBS Studio 33.0.3 on Windows: 1080p moving video playback with D3D11VA hardware decoding (39–47 changed frames/sec measured in OBS during YouTube playback), two sources on one connection, remote keys, listing and opening apps, pushing and removing files in `/sdcard/Download/`, 60 seconds on a still screen, 32 seconds of `output` TV audio capture on menu navigation clicks, automatic reconnect, and clean exit with zero memory leaks. **Not yet checked:** sustained locked 60 fps moving video, TV sound quality and picture/sound sync offset on sustained video/music, live protected/DRM apps (status card is implemented, not live-tested), text entry on a real TV text field, Android 11+ Wireless debugging (`adb pair`), and other TV models.
 >
 > **How this was made:** Most of Hearthlink's code and documentation was written by AI coding tools, directed by `thomaslittle`. It has automated tests and has been run against one real TV, but no one has reviewed every line by hand. Read the code before you rely on it.
 >
 > **Licence:** Source: MIT. A built plugin links to OBS (GPL) and is shared under GPL-3.0-or-later terms. See [`LICENSE`](LICENSE), [`LICENSE-GPL-3.0.txt`](LICENSE-GPL-3.0.txt), [`LICENSE-APACHE-2.0.txt`](LICENSE-APACHE-2.0.txt), and [`THIRD-PARTY.md`](THIRD-PARTY.md).
 
-![Live Android TV source framed inside an OBS scene with a border and title](docs/images/obs-scene.png)
+![Live Android TV source playing Big Buck Bunny framed inside an OBS scene with a border and title](docs/images/obs-scene.png)
 
 ## Supported OBS Studio Versions
 
@@ -141,6 +145,7 @@ Anyone on your network whose PC you allow can control the TV, install apps, and 
 ## Requirements
 
 - **OBS Studio 33.0.3 or newer** (Windows x64)
+- **Microsoft Visual C++ Redistributable (x64) 14.44 or newer** — The Windows release DLL is built with the Visual Studio 2022 (`v143` / MSVC 14.44) toolset to match OBS Studio 33.0.3. Because OBS 33.0.3's own startup check allows `14.40+`, users on `14.40`–`14.43` should install the latest x64 Visual C++ Redistributable from [Microsoft](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) (or [obsproject.com/visual-studio-2022-runtimes](https://obsproject.com/visual-studio-2022-runtimes)) if the plugin does not load.
 - **Android SDK Platform-Tools (`adb`)** — Hearthlink does not redistribute Google's `adb`. Install Platform-Tools from [Google's official Android SDK Platform-Tools page](https://developer.android.com/tools/releases/platform-tools) (or `winget install Google.PlatformTools`). Hearthlink auto-detects `adb` from `PATH`, standard Android SDK locations, WinGet, or a custom path in source properties.
 - **`scrcpy-server` (`v5.2`, Apache-2.0)** — Bundled inside the release zip as a separate program executed on the TV over ADB. Auto-discovered binaries must match the pinned SHA-256 in [`THIRD-PARTY.md`](THIRD-PARTY.md); only a manually selected custom path may bypass the pin (and is marked as unverified in the UI/log).
 

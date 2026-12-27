@@ -27,17 +27,35 @@ QString tr_obs(const char *key) {
 }
 
 // Formats inline `code` segments in locale text into safe HTML <code> tags.
+// Keeps placeholder tokens like `<tv-ip>` and `<pair-port>` intact by using a non-breaking
+// hyphen inside angle-bracket placeholders while leaving real command words pure ASCII.
 QString format_inline_code_html(const QString &plain) {
-    QString escaped = plain.toHtmlEscaped();
     QString out;
-    out.reserve(escaped.size() + 32);
+    out.reserve(plain.size() + 64);
     bool in_code = false;
-    for (int i = 0; i < escaped.size(); ++i) {
-        if (escaped[i] == QChar('`')) {
+    bool in_placeholder = false;
+    for (int i = 0; i < plain.size(); ++i) {
+        const QChar ch = plain[i];
+        if (ch == QChar('`')) {
             out += in_code ? "</code>" : "<code>";
             in_code = !in_code;
+            in_placeholder = false;
+        } else if (ch == QChar('<')) {
+            if (in_code) {
+                in_placeholder = true;
+            }
+            out += "&lt;";
+        } else if (ch == QChar('>')) {
+            in_placeholder = false;
+            out += "&gt;";
+        } else if (ch == QChar('&')) {
+            out += "&amp;";
+        } else if (ch == QChar('"')) {
+            out += "&quot;";
+        } else if (ch == QChar('-') && in_code && in_placeholder) {
+            out += "&#8209;";
         } else {
-            out += escaped[i];
+            out += ch;
         }
     }
     if (in_code) {

@@ -679,4 +679,47 @@ void remove_adb_forward(const std::string &adb_path, const std::string &serial, 
                     3000, nullptr);
 }
 
+bool remove_remote_file_on_tv(const std::string &adb_path, const std::string &serial,
+                              const std::string &remote_path, int timeout_ms) {
+    if (adb_path.empty() || serial.empty() || remote_path.empty()) {
+        return false;
+    }
+    const auto res =
+        run_adb_command(adb_path, {"-s", serial, "shell", "rm", "-f", remote_path}, timeout_ms, nullptr);
+    return res.launched && res.exit_code == 0 && !res.timed_out;
+}
+
+void RemoteTempFileTracker::mark_pushed(std::string adb_path, std::string serial, std::string remote_path) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    adb_path_ = std::move(adb_path);
+    serial_ = std::move(serial);
+    remote_path_ = std::move(remote_path);
+    pending_ = !adb_path_.empty() && !serial_.empty() && !remote_path_.empty();
+}
+
+bool RemoteTempFileTracker::has_pending() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return pending_;
+}
+
+bool RemoteTempFileTracker::cleanup(const CleanupFn &fn) {
+    std::string adb_path;
+    std::string serial;
+    std::string remote_path;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!pending_) {
+            return false;
+        }
+        pending_ = false;
+        adb_path = std::move(adb_path_);
+        serial = std::move(serial_);
+        remote_path = std::move(remote_path_);
+    }
+    if (fn) {
+        return fn(adb_path, serial, remote_path);
+    }
+    return remove_remote_file_on_tv(adb_path, serial, remote_path);
+}
+
 } // namespace hearthlink

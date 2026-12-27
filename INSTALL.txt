@@ -4,6 +4,11 @@ Hearthlink for OBS Studio 33.0.3+ (Windows x64)
 Requirements
 ------------
 - OBS Studio 33.0.3 or newer (Windows x64)
+- Microsoft Visual C++ Redistributable (x64) 14.44 or newer (built with VS 2022
+  v143 to match OBS 33.0.3; if the plugin does not appear in OBS on a PC with an
+  older 14.40-14.43 runtime, install the latest x64 redistributable from
+  https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist or
+  https://obsproject.com/visual-studio-2022-runtimes)
 - Android SDK Platform-Tools (adb) installed separately:
   https://developer.android.com/tools/releases/platform-tools
   (or run: winget install Google.PlatformTools)
