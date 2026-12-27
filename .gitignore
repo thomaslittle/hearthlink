@@ -37,5 +37,7 @@ Thumbs.db
 # Local proof artifacts and temporary logs
 *.log
 *.png
+!docs/images/*.png
 *.mp4
 *.mkv
+release/
