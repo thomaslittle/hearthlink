@@ -66,6 +66,8 @@ public:
     void stop();
 
 private:
+    void start_worker_if_needed();
+    void stop_internal(bool only_if_empty);
     void ensure_started_locked();
     TvSessionConfig compute_effective_config_locked() const;
     void set_status(TvStatusSnapshot snap);
@@ -83,6 +85,8 @@ private:
 
     SubscriberHub<TvSubscriberCallbacks> hub_;
 
+    // Always acquired outside `mutex_` to serialize worker start/stop transitions.
+    std::mutex lifecycle_mutex_;
     mutable std::mutex mutex_;
     std::condition_variable cv_;
     std::map<uint64_t, TvSessionConfig> configs_;

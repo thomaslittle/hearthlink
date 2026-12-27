@@ -101,12 +101,18 @@ jobs:
             "-DHEARTHLINK_WARNINGS_AS_ERRORS=ON" `
             "-DHEARTHLINK_INSTALL_PDB=OFF"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $cache = Get-Content -Raw build_x64/CMakeCache.txt
-          if ($cache -notmatch 'CMAKE_CXX_COMPILER_VERSION:INTERNAL=19\.44\.') {
-            Write-Warning "Expected MSVC 19.44 (v143) matching OBS 33.0.3"
+          $compilerFile = Get-ChildItem -Path build_x64/CMakeFiles/*/CMakeCXXCompiler.cmake | Select-Object -First 1
+          if (-not $compilerFile) {
+            throw "Could not find CMakeCXXCompiler.cmake under build_x64/CMakeFiles"
           }
-          if ($cache -match 'CMAKE_CXX_COMPILER_VERSION:INTERNAL=19\.5[0-9]\.') {
-            throw "Refusing to ship VS 2026 (v145 / 19.5x) runtime requirement; expected v143 toolset"
+          $compilerText = Get-Content -Raw $compilerFile.FullName
+          if ($compilerText -notmatch 'set\(CMAKE_CXX_COMPILER_VERSION\s+"([0-9]+\.[0-9]+\.[0-9.]+)"\)') {
+            throw "Could not parse CMAKE_CXX_COMPILER_VERSION from $($compilerFile.FullName)"
+          }
+          $msvcVer = $Matches[1]
+          Write-Output "Verified Windows C++ compiler version: MSVC $msvcVer"
+          if ($msvcVer -notmatch '^19\.4[0-9]\.') {
+            throw "Expected MSVC 19.4x (v143 toolset matching OBS 33.0.3), got MSVC $msvcVer"
           }
           cmake --build --preset windows-x64 --config RelWithDebInfo --parallel 4
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -139,17 +145,32 @@ jobs:
           $zipName = "hearthlink-$version-windows-x64.zip"
           $zipPath = Join-Path (Resolve-Path release).Path $zipName
           if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
-          Compress-Archive -Path "dist/hearthlink" -DestinationPath $zipPath -CompressionLevel Optimal
+          Add-Type -AssemblyName System.IO.Compression
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $distRoot = (Resolve-Path "dist").Path
+          $arcOut = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+          try {
+            Get-ChildItem -Path (Join-Path $distRoot "hearthlink") -Recurse -File | Sort-Object FullName | ForEach-Object {
+              $rel = $_.FullName.Substring($distRoot.Length).TrimStart('\', '/').Replace('\', '/')
+              [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($arcOut, $_.FullName, $rel, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+            }
+          } finally {
+            $arcOut.Dispose()
+          }
           $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
           $shaLine = "$hash  $zipName`n"
           $shaPath = "$zipPath.sha256"
           [System.IO.File]::WriteAllText($shaPath, $shaLine, (New-Object System.Text.UTF8Encoding($false)))
           Write-Output "Packed: $zipName ($((Get-Item $zipPath).Length) bytes)"
           Write-Output "SHA-256: $hash"
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
           $arc = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
           try {
-            $arc.Entries | ForEach-Object { Write-Output ("  {0,-48} {1,10}" -f $_.FullName, $_.Length) }
+            foreach ($entry in $arc.Entries) {
+              if ($entry.FullName.Contains('\')) {
+                throw "Zip entry contains backslash: $($entry.FullName)"
+              }
+              Write-Output ("  {0,-48} {1,10}" -f $entry.FullName, $entry.Length)
+            }
           } finally {
             $arc.Dispose()
           }

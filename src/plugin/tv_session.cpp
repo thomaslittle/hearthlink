@@ -52,6 +52,7 @@ uint64_t TvSession::add_subscriber(const TvSessionConfig &cfg, TvSubscriberCallb
     const uint64_t id = hub_.add(std::move(cb));
 
     TvStatusSnapshot current_status;
+    bool needs_start = false;
     bool needs_restart = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -63,7 +64,7 @@ uint64_t TvSession::add_subscriber(const TvSessionConfig &cfg, TvSubscriberCallb
 
         if (!had_subscribers) {
             ++config_generation_;
-            ensure_started_locked();
+            needs_start = true;
         } else if (configs_differ(prev_eff, next_eff)) {
             ++config_generation_;
             needs_restart = true;
@@ -71,9 +72,11 @@ uint64_t TvSession::add_subscriber(const TvSessionConfig &cfg, TvSubscriberCallb
         current_status = status_;
     }
 
-    if (needs_restart) {
+    if (needs_start) {
+        start_worker_if_needed();
+    } else if (needs_restart) {
         reconnect_requested_.store(true);
-        cleanup_active_transport();
+        cleanup_active_transport(false);
     }
     cv_.notify_all();
 
@@ -132,10 +135,10 @@ void TvSession::remove_subscriber(uint64_t sub_id) {
         }
     }
     if (should_stop) {
-        stop();
+        stop_internal(/*only_if_empty=*/true);
     } else if (config_changed) {
         reconnect_requested_.store(true);
-        cleanup_active_transport();
+        cleanup_active_transport(false);
         cv_.notify_all();
     }
 }
@@ -149,6 +152,14 @@ TvStatusSnapshot TvSession::status() const {
     return status_;
 }
 
+void TvSession::start_worker_if_needed() {
+    std::lock_guard<std::mutex> lc_lock(lifecycle_mutex_);
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!configs_.empty()) {
+        ensure_started_locked();
+    }
+}
+
 void TvSession::ensure_started_locked() {
     if (running_) {
         return;
@@ -159,6 +170,19 @@ void TvSession::ensure_started_locked() {
 }
 
 void TvSession::stop() {
+    stop_internal(/*only_if_empty=*/false);
+}
+
+void TvSession::stop_internal(bool only_if_empty) {
+    std::lock_guard<std::mutex> lc_lock(lifecycle_mutex_);
+    if (only_if_empty) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!configs_.empty()) {
+            // A new subscriber arrived before stop began; keep the session running.
+            ensure_started_locked();
+            return;
+        }
+    }
     stop_requested_.store(true);
     probe_cancel_.store(true);
     cleanup_active_transport(false);
@@ -169,8 +193,14 @@ void TvSession::stop() {
     join_probe_thread();
     // Final guarantee after worker_thread_ has exited so no in-flight push can recreate the jar.
     cleanup_active_transport(true);
-    std::lock_guard<std::mutex> lock(mutex_);
-    running_ = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        running_ = false;
+        // If a new subscriber arrived while stop_internal() was joining worker_thread_, start fresh for it.
+        if (only_if_empty && !configs_.empty()) {
+            ensure_started_locked();
+        }
+    }
 }
 
 TvSessionConfig TvSession::compute_effective_config_locked() const {

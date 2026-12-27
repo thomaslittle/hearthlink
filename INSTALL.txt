@@ -20,6 +20,13 @@ you download or unpack it, and Windows 11 Smart App Control (if enabled on your
 PC) may block unsigned plugins from loading. Do not turn off Windows security
 features to bypass a block.
 
+Video capture caveat
+--------------------
+Video in some apps comes through black, including the built-in media player on
+the one TV we tested (hardware video plane outside Android screen capture) and
+DRM/protected streaming apps (FLAG_SECURE). Ordinary video apps that draw
+through Android's normal display layer come through live.
+
 How to install
 --------------
 1. Close OBS Studio completely (check the system tray as well).
@@ -59,9 +66,9 @@ How to remove
 2. Delete the ...\plugins\hearthlink\ folder.
 3. Start OBS Studio.
 
-Licences
---------
-Source code: MIT (data\LICENSE).
+Licences & Source Code
+----------------------
+Source code: MIT (data\LICENSE) — https://github.com/thomaslittle/hearthlink
 Built plugin binary: GPL-3.0-or-later (data\LICENSE-GPL-3.0.txt).
 Bundled scrcpy-server: Apache-2.0 (data\LICENSE-APACHE-2.0.txt).
 Third-party notices and pinned SHA-256: data\THIRD-PARTY.md.

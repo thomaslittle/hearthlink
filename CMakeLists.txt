@@ -152,7 +152,7 @@ if(HEARTHLINK_BUILD_PLUGIN)
   if(MSVC)
     target_compile_options(hearthlink PRIVATE /W4 /utf-8 /EHsc /permissive-)
     # Avoid embedding the build machine's absolute path to the PDB inside hearthlink.dll.
-    target_link_options(hearthlink PRIVATE /PDBALTPATH:%_PDB%)
+    target_link_options(hearthlink PRIVATE /PDBALTPATH:hearthlink.pdb)
     if(HEARTHLINK_WARNINGS_AS_ERRORS)
       target_compile_options(hearthlink PRIVATE /WX)
     endif()

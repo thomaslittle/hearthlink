@@ -45,6 +45,7 @@ private:
     QComboBox *apps_combo_ = nullptr;
     QLabel *action_status_label_ = nullptr;
     QTimer *status_timer_ = nullptr;
+    bool adb_missing_ = false;
 
     std::vector<TvApp> cached_apps_;
     DockTaskScheduler scheduler_;

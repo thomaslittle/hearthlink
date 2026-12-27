@@ -191,6 +191,7 @@ void HearthlinkDockWidget::refresh_devices() {
         }
         if (!adb) {
             post_to_ui([](HearthlinkDockWidget *self) {
+                self->adb_missing_ = true;
                 self->device_combo_->clear();
                 self->status_label_->setText(hint_text(ConnectionHintState::AdbMissing));
             });
@@ -201,6 +202,7 @@ void HearthlinkDockWidget::refresh_devices() {
             return;
         }
         post_to_ui([devs = std::move(devs), prev_serial](HearthlinkDockWidget *self) {
+            self->adb_missing_ = false;
             self->device_combo_->blockSignals(true);
             self->device_combo_->clear();
             int restore_idx = 0;
@@ -226,7 +228,8 @@ void HearthlinkDockWidget::refresh_devices() {
 void HearthlinkDockWidget::poll_status() {
     const std::string serial = selected_serial();
     if (serial.empty()) {
-        status_label_->setText(hint_text(ConnectionHintState::NoneFound));
+        status_label_->setText(
+            hint_text(adb_missing_ ? ConnectionHintState::AdbMissing : ConnectionHintState::NoneFound));
         return;
     }
     if (auto session = TvSessionManager::instance().find(serial)) {
