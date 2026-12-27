@@ -6,6 +6,7 @@
 #include "core/reconnect_policy.hpp"
 #include "core/scrcpy_protocol.hpp"
 #include "core/scrcpy_server_locator.hpp"
+#include "core/setup_guide.hpp"
 #include "core/sha256.hpp"
 #include "core/status_slate.hpp"
 #include "core/subscriber_hub.hpp"
@@ -634,6 +635,48 @@ void test_dock_scheduler() {
     }
 }
 
+void test_setup_guide_state_hints() {
+    using namespace hearthlink;
+
+    const std::string none = connection_hint_default_text(ConnectionHintState::NoneFound);
+    CHECK(none.find("No TV found") != std::string::npos);
+    CHECK(none.find("How to connect your TV") != std::string::npos);
+    CHECK(connection_hint_mentions_guide(ConnectionHintState::NoneFound));
+    CHECK(std::string(connection_hint_locale_key(ConnectionHintState::NoneFound)) ==
+          "Hearthlink.Hint.NoneFound");
+
+    const std::string unauth = connection_hint_default_text(ConnectionHintState::Unauthorized);
+    CHECK(unauth.find("Allow USB debugging") != std::string::npos);
+    CHECK(unauth.find("How to connect your TV") != std::string::npos);
+    CHECK(connection_hint_mentions_guide(ConnectionHintState::Unauthorized));
+
+    const std::string adb_missing = connection_hint_default_text(ConnectionHintState::AdbMissing);
+    CHECK(adb_missing.find("Platform-Tools") != std::string::npos);
+    CHECK(connection_hint_mentions_guide(ConnectionHintState::AdbMissing));
+
+    const std::string offline = connection_hint_default_text(ConnectionHintState::Offline);
+    CHECK(offline.find("same home network") != std::string::npos);
+    CHECK(connection_hint_mentions_guide(ConnectionHintState::Offline));
+
+    const std::string asleep = connection_hint_default_text(ConnectionHintState::Asleep);
+    CHECK(asleep.find("asleep") != std::string::npos);
+    CHECK(!connection_hint_mentions_guide(ConnectionHintState::Asleep));
+
+    const std::string conn = connection_hint_default_text(ConnectionHintState::ConnectedIdle);
+    CHECK(conn.find("Connected") != std::string::npos);
+    CHECK(conn.find("TV screen (Hearthlink)") != std::string::npos);
+    CHECK(!connection_hint_mentions_guide(ConnectionHintState::ConnectedIdle));
+
+    CHECK(std::string(setup_step1_locale_key(TvMenuVariant::GoogleTvSony)) ==
+          "Hearthlink.Setup.Step1.GoogleSony");
+    CHECK(std::string(setup_step1_locale_key(TvMenuVariant::OtherAndroidTv)) ==
+          "Hearthlink.Setup.Step1.OtherAndroidTv");
+    CHECK(std::string(setup_step3_locale_key(TvMenuVariant::GoogleTvSony)) ==
+          "Hearthlink.Setup.Step3.GoogleSony");
+    CHECK(std::string(setup_step3_locale_key(TvMenuVariant::OtherAndroidTv)) ==
+          "Hearthlink.Setup.Step3.OtherAndroidTv");
+}
+
 } // namespace
 
 int main() {
@@ -648,12 +691,13 @@ int main() {
     test_utf8_paths_and_strict_server_pinning();
     test_subscriber_hub_no_uaf_stress();
     test_dock_scheduler();
+    test_setup_guide_state_hints();
     test_loopback_scrcpy_v5_silence_15s_and_close();
 
     if (g_failures > 0) {
         std::fprintf(stderr, "hearthlink_tests: %d failure(s)\n", g_failures);
         return 1;
     }
-    std::printf("hearthlink_tests: all 12 test suites passed.\n");
+    std::printf("hearthlink_tests: all 13 test suites passed.\n");
     return 0;
 }

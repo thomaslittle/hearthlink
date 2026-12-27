@@ -42,6 +42,8 @@ add_library(
   src/core/scrcpy_protocol.hpp
   src/core/scrcpy_server_locator.cpp
   src/core/scrcpy_server_locator.hpp
+  src/core/setup_guide.cpp
+  src/core/setup_guide.hpp
   src/core/sha256.cpp
   src/core/sha256.hpp
   src/core/status_slate.cpp
@@ -101,7 +103,14 @@ if(HEARTHLINK_BUILD_PLUGIN)
   )
 
   if(HEARTHLINK_ENABLE_QT)
-    list(APPEND HEARTHLINK_PLUGIN_SOURCES src/plugin/tv_dock.cpp src/plugin/tv_dock.hpp)
+    list(
+      APPEND
+      HEARTHLINK_PLUGIN_SOURCES
+      src/plugin/setup_dialog.cpp
+      src/plugin/setup_dialog.hpp
+      src/plugin/tv_dock.cpp
+      src/plugin/tv_dock.hpp
+    )
   endif()
 
   add_library(hearthlink MODULE ${HEARTHLINK_PLUGIN_SOURCES})

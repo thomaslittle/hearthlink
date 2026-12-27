@@ -5,6 +5,10 @@
 #include "core/utf8_path.hpp"
 #include "plugin/tv_session.hpp"
 
+#ifdef HEARTHLINK_HAS_QT
+#include "plugin/setup_dialog.hpp"
+#endif
+
 #include <obs-module.h>
 #include <util/platform.h>
 
@@ -19,6 +23,8 @@ namespace {
 
 constexpr const char *kPropSerial = "device_serial";
 constexpr const char *kPropRefresh = "refresh_devices";
+constexpr const char *kPropSetupHelpInfo = "setup_help_info";
+constexpr const char *kPropSetupHelpButton = "setup_help_button";
 constexpr const char *kPropStatus = "status_info";
 constexpr const char *kPropCaptureAudio = "capture_audio";
 constexpr const char *kPropAudioMode = "audio_mode";
@@ -247,6 +253,13 @@ bool on_refresh_clicked(obs_properties_t *props, obs_property_t *, void *data) {
     return true;
 }
 
+#ifdef HEARTHLINK_HAS_QT
+bool on_setup_help_clicked(obs_properties_t *, obs_property_t *, void *) {
+    show_setup_guide_dialog(nullptr);
+    return false;
+}
+#endif
+
 const char *tv_source_get_name(void *) {
     return obs_module_text("Hearthlink.SourceName");
 }
@@ -291,7 +304,15 @@ obs_properties_t *tv_source_properties(void *data) {
     obs_properties_add_button2(props, kPropRefresh, obs_module_text("Hearthlink.Prop.RefreshDevices"),
                                on_refresh_clicked, src);
 
-    std::string status_line = "Idle";
+#ifdef HEARTHLINK_HAS_QT
+    obs_properties_add_text(props, kPropSetupHelpInfo, obs_module_text("Hearthlink.Prop.SetupHelpInfo"),
+                            OBS_TEXT_INFO);
+    obs_properties_add_button2(props, kPropSetupHelpButton,
+                               obs_module_text("Hearthlink.Prop.SetupHelpButton"),
+                               on_setup_help_clicked, nullptr);
+#endif
+
+    std::string status_line = obs_module_text("Hearthlink.Prop.StatusIdle");
     if (src) {
         const auto snap = src->current_status();
         status_line = snap.headline() + " — " + snap.subline();
@@ -303,30 +324,29 @@ obs_properties_t *tv_source_properties(void *data) {
     obs_property_t *audio_mode = obs_properties_add_list(
         props, kPropAudioMode, obs_module_text("Hearthlink.Prop.AudioMode"), OBS_COMBO_TYPE_LIST,
         OBS_COMBO_FORMAT_STRING);
-    obs_property_list_add_string(
-        audio_mode, "Keep TV speakers on (playback + audio_dup; Android 13+, some apps block)",
-        "playback_dup");
-    obs_property_list_add_string(
-        audio_mode, "Capture all TV output (mutes the TV's own speakers while active)", "output");
+    obs_property_list_add_string(audio_mode, obs_module_text("Hearthlink.Prop.AudioModePlaybackDup"),
+                                 "playback_dup");
+    obs_property_list_add_string(audio_mode, obs_module_text("Hearthlink.Prop.AudioModeOutput"),
+                                 "output");
 
     obs_property_t *codec_list = obs_properties_add_list(
         props, kPropVideoCodec, obs_module_text("Hearthlink.Prop.VideoCodec"), OBS_COMBO_TYPE_LIST,
         OBS_COMBO_FORMAT_STRING);
-    obs_property_list_add_string(codec_list, "H.264 (AVC — best compatibility)", "h264");
-    obs_property_list_add_string(codec_list, "H.265 (HEVC)", "h265");
+    obs_property_list_add_string(codec_list, obs_module_text("Hearthlink.Prop.VideoCodecH264"), "h264");
+    obs_property_list_add_string(codec_list, obs_module_text("Hearthlink.Prop.VideoCodecH265"), "h265");
 
     obs_property_t *res_list = obs_properties_add_list(
         props, kPropMaxRes, obs_module_text("Hearthlink.Prop.MaxResolution"), OBS_COMBO_TYPE_LIST,
         OBS_COMBO_FORMAT_INT);
-    obs_property_list_add_int(res_list, "1080p (1920)", 1920);
-    obs_property_list_add_int(res_list, "720p (1280)", 1280);
-    obs_property_list_add_int(res_list, "Native TV resolution", 0);
+    obs_property_list_add_int(res_list, obs_module_text("Hearthlink.Prop.MaxRes1080p"), 1920);
+    obs_property_list_add_int(res_list, obs_module_text("Hearthlink.Prop.MaxRes720p"), 1280);
+    obs_property_list_add_int(res_list, obs_module_text("Hearthlink.Prop.MaxResNative"), 0);
 
     obs_property_t *fps_list = obs_properties_add_list(
         props, kPropMaxFps, obs_module_text("Hearthlink.Prop.MaxFps"), OBS_COMBO_TYPE_LIST,
         OBS_COMBO_FORMAT_INT);
-    obs_property_list_add_int(fps_list, "60 FPS", 60);
-    obs_property_list_add_int(fps_list, "30 FPS", 30);
+    obs_property_list_add_int(fps_list, obs_module_text("Hearthlink.Prop.MaxFps60"), 60);
+    obs_property_list_add_int(fps_list, obs_module_text("Hearthlink.Prop.MaxFps30"), 30);
 
     obs_properties_add_int_slider(props, kPropBitrateMbps, obs_module_text("Hearthlink.Prop.BitrateMbps"),
                                   2, 24, 1);
